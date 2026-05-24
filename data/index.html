@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ESP32 BLE/BT Debugger</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Courier New', monospace;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: #16213e;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid #0f3460;
+      flex-wrap: wrap;
+    }
+
+    header h1 { font-size: 15px; color: #00d4ff; }
+
+    .mode-switcher {
+      display: flex;
+      gap: 4px;
+      background: #0a1628;
+      padding: 3px;
+      border-radius: 8px;
+    }
+
+    .mode-btn {
+      padding: 4px 14px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: #888;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mode-btn.active {
+      background: #0f3460;
+      color: #00d4ff;
+    }
+
+    .mode-btn:hover:not(.active) { color: #ccc; }
+
+    .spacer { flex: 1; }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .badge::before {
+      content: '';
+      min-width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .badge.connected    { background: #0d2b1d; color: #00ff88; }
+    .badge.disconnected { background: #2b0d0d; color: #ff4444; }
+
+    .device-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .console {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .log-line {
+      font-size: 13px;
+      line-height: 1.5;
+      padding: 2px 0;
+      border-bottom: 1px solid #ffffff08;
+      word-break: break-all;
+    }
+
+    .log-line .time { color: #555; margin-right: 8px; }
+    .log-line.rx  .text { color: #00ff88; }
+    .log-line.tx  .text { color: #00aaff; }
+    .log-line.sys .text { color: #ffaa00; }
+    .log-line.err .text { color: #ff4444; }
+
+    .input-row {
+      background: #16213e;
+      padding: 10px 16px;
+      display: flex;
+      gap: 8px;
+      border-top: 1px solid #0f3460;
+    }
+
+    select {
+      background: #0f3460;
+      border: 1px solid #1a4a8a;
+      color: #00d4ff;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .input-row input {
+      flex: 1;
+      background: #0f3460;
+      border: 1px solid #1a4a8a;
+      color: #e0e0e0;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .input-row input:focus { border-color: #00d4ff; }
+
+    button {
+      background: #0f3460;
+      color: #00d4ff;
+      border: 1px solid #00d4ff;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    button:hover    { background: #00d4ff; color: #1a1a2e; }
+    button.danger   { color: #ff4444; border-color: #ff4444; }
+    button.danger:hover { background: #ff4444; color: #fff; }
+    button.warn     { color: #ffaa00; border-color: #ffaa00; }
+    button.warn:hover   { background: #ffaa00; color: #1a1a2e; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⚡ ESP32 Debugger</h1>
+
+    <div class="mode-switcher">
+      <button class="mode-btn active" data-mode="ble" onclick="setMode('ble')">BLE</button>
+      <button class="mode-btn" data-mode="bt" onclick="setMode('bt')">BT</button>
+    </div>
+
+    <div class="spacer"></div>
+
+    <span class="badge disconnected" id="ws-status">WebSocket</span>
+
+    <div class="device-row" id="ble-row">
+      <span class="badge disconnected" id="ble-status">BLE</span>
+      <button class="warn" id="ble-disconnect-btn"
+              style="display:none" onclick="disconnectBle()">Відкл.</button>
+    </div>
+
+    <div class="device-row" id="bt-row" style="display:none">
+      <span class="badge disconnected" id="bt-status">BT</span>
+      <button class="warn" id="bt-disconnect-btn"
+              style="display:none" onclick="disconnectBt()">Відкл.</button>
+    </div>
+  </header>
+
+  <div class="console" id="console"></div>
+
+  <div class="input-row">
+    <select id="target-select">
+      <option value="ble">→ BLE</option>
+    </select>
+    <input type="text" id="msg-input" placeholder="Введи повідомлення..." />
+    <button onclick="sendMessage()">Надіслати</button>
+    <button class="danger" onclick="clearConsole()">Очистити</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
