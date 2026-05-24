@@ -2,6 +2,8 @@
 
 A web-based console for debugging Bluetooth Low Energy and Bluetooth Classic devices, running on an ESP32. The firmware brings up a Wi-Fi station, an HTTP server with a web UI, and a WebSocket bridge, allowing a browser to exchange messages with a BLE/BT peripheral in real time.
 
+![Debugger main page screenshot](docs/debugger_main_screen.png)
+
 ## Features
 
 - **Two operating modes**, switchable directly from the UI (with automatic reboot and selection persisted to NVS):
